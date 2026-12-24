@@ -5,7 +5,8 @@ import { apm } from '@elastic/apm-rum';
 import { HybridControls, Experiment } from '../HybridLab';
 import { defaults, record, snapshot } from '../experiment';
 import { Language } from '../locale';
-import { Toolbar, Pipeline, Launch, Shift, usePresentation } from '../Guide';
+import { Toolbar, Pipeline, Launch, Shift } from '../Guide';
+import { usePresentation } from '../usePresentation';
 import { search, sendAnalyticsBatch, sendAnalyticsEvent } from '../api/search';
 
 const ReactMarkdown = lazy(()=>import('react-markdown'));
@@ -97,6 +98,12 @@ const MODE_BAR_COLOR = {
   hybrid:  'bg-blue-400',
 };
 
+// Elasticsearch highlight의 <em>만 강조로 바꾸고 나머지는 글자 그대로 보여 준다.
+// 색인된 문서에 HTML이 들어 있어도 브라우저에서 실행되지 않는다.
+function Marked({ text }) {
+  return text.split(/<em>(.*?)<\/em>/s).map((part, i) => (i % 2 ? <em key={i}>{part}</em> : part));
+}
+
 // =============================================================================
 // 스코어 시각화 바
 // =============================================================================
@@ -153,9 +160,9 @@ function ResultCard({ hit, index: idx, searchType, maxScore, lastQuery }) {
       <div className="flex justify-between items-start mb-1 gap-2">
         <h3
           className="font-semibold text-gray-900 leading-snug"
-          // eslint-disable-next-line react/no-danger
-          dangerouslySetInnerHTML={{ __html: highlightTitle || hit.title || tr("(제목 없음)", "(Untitled)") }}
-        />
+        >
+          <Marked text={highlightTitle || hit.title || tr("(제목 없음)", "(Untitled)")} />
+        </h3>
         <span className="text-xs text-gray-400 shrink-0 mt-0.5">
           #{idx + 1} · {hit.score?.toFixed(4)}
         </span>
@@ -180,11 +187,9 @@ function ResultCard({ hit, index: idx, searchType, maxScore, lastQuery }) {
 
       {/* 본문 미리보기 */}
       {highlightContent ? (
-        <p
-          className="text-sm text-gray-600"
-          // eslint-disable-next-line react/no-danger
-          dangerouslySetInnerHTML={{ __html: '…' + highlightContent + '…' }}
-        />
+        <p className="text-sm text-gray-600">
+          …<Marked text={highlightContent} />…
+        </p>
       ) : (
         <>
           <p className="text-sm text-gray-600">
@@ -257,9 +262,9 @@ function CompareCard({ movement, hit, rank, commonLevel = 0, barColor, maxScore,
       <div className="flex justify-between items-start gap-1 mb-0.5">
         <h4
           className="font-medium text-gray-900 leading-snug text-xs flex-1"
-          // eslint-disable-next-line react/no-danger
-          dangerouslySetInnerHTML={{ __html: highlightTitle || hit.title || tr("(제목 없음)", "(Untitled)") }}
-        />
+        >
+          <Marked text={highlightTitle || hit.title || tr("(제목 없음)", "(Untitled)")} />
+        </h4>
         <div className="flex items-center gap-0.5 shrink-0">
           {commonLevel >= 2 && <Star className={`w-3 h-3 ${starStyle}`} />}
           <span className="text-xs text-gray-400">{hit.score?.toFixed(3)}</span>
@@ -836,7 +841,7 @@ function SearchLab({language,setLanguage}) {
   const queryRef=useRef(null);
   useEffect(()=>{
     document.documentElement.lang=language;
-    try { localStorage.setItem('lab-language',language); } catch {}
+    try { localStorage.setItem('lab-language',language); } catch { /* 저장소를 쓸 수 없으면 이번 화면에만 적용한다 */ }
   },[language]);
   const [query,          setQuery]          = useState('');
   const [searchType,     setSearchType]     = useState('hybrid');

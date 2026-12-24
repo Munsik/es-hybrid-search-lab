@@ -30,8 +30,8 @@ Expect `dryRun: true`. The second example uses illustrative prices in one curren
 
 The project targets Elasticsearch and Kibana 9.3+ on Elastic Cloud. CI exercises weighted RRF and Linear with text-only fixtures on Elasticsearch 9.6.0. Check [FUSE](https://www.elastic.co/docs/reference/query-languages/esql/commands/fuse), [RERANK](https://www.elastic.co/docs/reference/query-languages/esql/commands/rerank), license entitlements and endpoint access on the target deployment. CI does not measure production inference quality.
 
-1. Verify the embedding endpoint `.jina-embeddings-v5-text-small` and rerank endpoint `my-jina-reranker`. For chat, configure Agent Builder with agent ID `search-demo` and only the tools and index access required for the demo.
-2. Create a private `search-demo/.env` using the [environment example](README.md#환경변수-설정). Keep credentials out of version control and all `VITE_` variables. The browser receives those variables.
+1. Verify the embedding endpoint `.jina-embeddings-v5-text-small` and [create the rerank endpoint](#create-the-rerank-endpoint) `my-jina-reranker`. For chat, configure Agent Builder with agent ID `search-demo` and only the tools and index access required for the demo.
+2. Copy [`.env.example`](.env.example) to `search-demo/.env` and fill in `ES_CLOUD_ID` and `ES_API_KEY`. The other settings are optional. Keep credentials out of version control and all `VITE_` variables. The browser receives those variables.
 3. Use separate [API keys](https://www.elastic.co/docs/deploy-manage/api-keys). Missing dedicated keys fall back to `ES_API_KEY`. Verify the intended identity before enabling each feature.
 
 | Settings | Scope |
@@ -52,6 +52,22 @@ node check-node.mjs
 (cd backend && npm ci && node --test *.test.js)
 (cd frontend && npm ci)
 ```
+
+### Create the rerank endpoint
+
+This connects the Jina reranker on Elastic Inference Service. No ML node or model deployment is needed. Run it in Kibana > Dev Tools.
+
+```http
+PUT _inference/rerank/my-jina-reranker
+{
+  "service": "elastic",
+  "service_settings": {
+    "model_id": "jina-reranker-v2-base-multilingual"
+  }
+}
+```
+
+ES|QL `RERANK` sends candidates in batches of about 10. The v2 model scores each document on its own, so rankings hold across batches. The v3 family is listwise and [its scores can't be compared across requests](https://www.elastic.co/docs/reference/query-languages/esql/commands/rerank).
 
 ### Seed a dedicated demo index
 

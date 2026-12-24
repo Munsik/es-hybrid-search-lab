@@ -47,6 +47,24 @@ is_running() {
 }
 
 # -----------------------------------------------------------------------------
+# 처음 실행할 때 필요한 것 확인
+# -----------------------------------------------------------------------------
+check_env() {
+  if [[ ! -f "$SCRIPT_DIR/.env" ]]; then
+    cp "$SCRIPT_DIR/.env.example" "$SCRIPT_DIR/.env"
+    error ".env를 만들었습니다. ES_CLOUD_ID와 ES_API_KEY를 채운 뒤 다시 실행하세요: $SCRIPT_DIR/.env"
+    return 1
+  fi
+}
+
+install_packages() {
+  if [[ ! -d "$SCRIPT_DIR/$1/node_modules" ]]; then
+    info "$1 패키지 설치 중... (npm ci)"
+    (cd "$SCRIPT_DIR/$1" && npm ci --no-audit --no-fund)
+  fi
+}
+
+# -----------------------------------------------------------------------------
 # 백엔드 시작 (Node.js / Express — port 3000)
 # -----------------------------------------------------------------------------
 start_backend() {
@@ -54,6 +72,9 @@ start_backend() {
     warn "백엔드가 이미 실행 중입니다. (PID: $(cat "$PIDS_DIR/backend.pid"))"
     return
   fi
+
+  check_env
+  install_packages backend
 
   info "백엔드 시작 중... (port 3000)"
   cd "$SCRIPT_DIR/backend"
@@ -63,15 +84,22 @@ start_backend() {
   local pid=$!
   echo "$pid" > "$PIDS_DIR/backend.pid"
 
-  # 서버 기동 대기 (최대 15초)
-  local count=0
-  while ! curl -sf http://localhost:3000/api/health > /dev/null 2>&1; do
-    sleep 1
-    ((count++))
-    if (( count >= 15 )); then
-      error "백엔드 기동 타임아웃 (15초 초과). 로그를 확인하세요: $LOGS_DIR/backend.log"
+  # 서버 기동 대기 (최대 15초). 서버가 떴는데 Elasticsearch 연결만 안 되면 바로 원인을 보여 준다.
+  local health="$LOGS_DIR/health.json" deadline=$((SECONDS + 15)) code
+  while true; do
+    code=$(curl -s --max-time 5 -o "$health" -w '%{http_code}' http://localhost:3000/api/health || true)
+    [[ "$code" == 200 ]] && break
+    if [[ "$code" == 500 ]]; then
+      error "Elasticsearch에 연결하지 못했습니다. .env의 ES_CLOUD_ID와 ES_API_KEY를 확인하세요."
+      cat "$health"; echo ""
       return 1
     fi
+    if ! kill -0 "$pid" 2>/dev/null || (( SECONDS >= deadline )); then
+      error "Elasticsearch 응답을 받지 못했습니다. .env의 ES_CLOUD_ID와 네트워크를 확인하세요. 로그: $LOGS_DIR/backend.log"
+      tail -n 5 "$LOGS_DIR/backend.log"
+      return 1
+    fi
+    sleep 1
   done
 
   info "백엔드 기동 완료 ✓  PID=$pid  →  http://localhost:3000"
@@ -86,10 +114,13 @@ start_frontend() {
     return
   fi
 
+  install_packages frontend
+
   info "프론트엔드 시작 중... (port 5173)"
   cd "$SCRIPT_DIR/frontend"
 
-  nohup npx vite --host 0.0.0.0 \
+  # npx로 띄우면 stop.sh가 npx만 끄고 vite가 남으므로 vite를 직접 실행한다
+  nohup node node_modules/vite/bin/vite.js --strictPort \
     >> "$LOGS_DIR/frontend.log" 2>&1 &
   local pid=$!
   echo "$pid" > "$PIDS_DIR/frontend.pid"
@@ -98,7 +129,7 @@ start_frontend() {
   local count=0
   while ! curl -sf http://localhost:5173 > /dev/null 2>&1; do
     sleep 1
-    ((count++))
+    count=$((count + 1))
     if (( count >= 15 )); then
       error "프론트엔드 기동 타임아웃 (15초 초과). 로그를 확인하세요: $LOGS_DIR/frontend.log"
       return 1

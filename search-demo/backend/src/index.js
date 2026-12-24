@@ -244,7 +244,8 @@ app.post('/api/analytics/event',
   analyticsHandler(analyticsClient, apm, process.env.ANALYTICS_TEMPLATE_READY === 'true'));
 
 // Seeding is CLI-only. No HTTP request can initialize the demo index.
-app.listen(PORT, () => {
+// 인증 없이 Elasticsearch로 요청을 넘기므로 기본은 이 컴퓨터에서만 접속할 수 있게 연다.
+app.listen(PORT, process.env.BIND_HOST || '127.0.0.1', () => {
   console.log(`\n🚀 Backend: http://localhost:${PORT}`);
   console.log(`   APM:     ${apm.isStarted() ? process.env.APM_SERVER_URL : '비활성화'}`);
   console.log(`   Kibana:  ${KIBANA_URL || '(KIBANA_URL 미설정 — Cloud ID 자동 감지 실패)'}`);
