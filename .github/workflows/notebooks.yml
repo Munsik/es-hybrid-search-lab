@@ -1,0 +1,47 @@
+name: Notebook checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'hands_on/**'
+      - 'vector_demo/**'
+      - 'tests/notebooks/**'
+      - .github/workflows/notebooks.yml
+permissions:
+  contents: read
+jobs:
+  notebooks:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: hands_on PoC
+            notebooks: hands_on/Vector_Search_Deep_Dive_Hands_On_PoC.ipynb
+          - name: hands_on deep dive
+            notebooks: hands_on/vector-search-deepdive-handson.ipynb
+          - name: vector_demo
+            notebooks: vector_demo/1_setup_data.ipynb vector_demo/2_live_demo.ipynb
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: pip install "elasticsearch>=9,<10" pandas numpy
+      - name: Run notebooks on a disposable Elasticsearch node
+        env:
+          ES_URL: http://127.0.0.1:9200
+        run: |
+          docker run -d --name lab-es --network host \
+            -e discovery.type=single-node -e xpack.security.enabled=false \
+            -e xpack.license.self_generated.type=trial -e ES_JAVA_OPTS="-Xms2g -Xmx2g" \
+            docker.elastic.co/elasticsearch/elasticsearch:9.6.0
+          curl -fsS --retry 35 --retry-delay 3 --retry-all-errors "$ES_URL/_cluster/health?wait_for_status=yellow"
+          python tests/notebooks/run.py ${{ matrix.notebooks }}
+      - if: failure()
+        run: docker logs lab-es 2>&1 | tail -80
