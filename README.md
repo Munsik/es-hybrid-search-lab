@@ -77,11 +77,11 @@ Express API (:3000, elastic-apm-node)
 
 ### Quick start
 
-Prerequisites: Node.js 24 LTS ([Vite 8](https://vite.dev/blog/announcing-vite8)), Elastic Cloud (ES + Kibana 9.3+), inference model `.jina-embeddings-v5-text-small`, reranker endpoint `my-jina-reranker`.
+Prerequisites: Node.js 24 LTS ([Vite 8](https://vite.dev/blog/announcing-vite8)), Elastic Cloud (ES + Kibana 9.3+), inference model `.jina-embeddings-v5-text-small`, reranker endpoint `my-jina-reranker` ([how to create it](search-demo/README.en.md#create-the-rerank-endpoint)).
 
 ```bash
 cd search-demo
-# create .env (see search-demo/README.en.md — never commit it)
+cp -n .env.example .env   # set ES_CLOUD_ID and ES_API_KEY (never commit it)
 cd backend && npm ci
 cd ../frontend && npm ci
 cd ..

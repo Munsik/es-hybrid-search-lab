@@ -50,7 +50,7 @@ stop_service() {
   local count=0
   while kill -0 "$pid" 2>/dev/null; do
     sleep 0.5
-    ((count++))
+    count=$((count + 1))
     if (( count >= 10 )); then
       warn "$name 강제 종료 (SIGKILL)..."
       kill -9 "$pid" 2>/dev/null || true

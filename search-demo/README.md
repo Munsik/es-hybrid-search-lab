@@ -504,7 +504,7 @@ RERANK "query" ON content_text WITH {"inference_id": "my-jina-reranker"}
 ```
 
 - **Bi-Encoder(벡터 검색)와의 차이**: Bi-Encoder는 질의와 문서를 각각 독립 인코딩하여 코사인 유사도를 계산합니다. Cross-Encoder는 (질의, 문서) 쌍을 함께 입력하여 더 정교한 관련도 점수를 산출합니다.
-- `my-jina-reranker`: Jina Reranker 모델 (Kibana > Machine Learning > Trained Models에서 사전 배포 필요)
+- `my-jina-reranker`: Jina Reranker v2를 가리키는 inference endpoint ([만드는 방법](#elasticsearch-사전-설정))
 - RERANK는 RRF 결과를 받아 최종 순위를 재조정합니다 (기본 상위 50건에 적용)
 
 **파이프라인 흐름 요약**:
@@ -621,7 +621,7 @@ Backend → SSE 스트림으로 프론트엔드 중계
 - **Elastic Cloud 배포** (Elasticsearch + Kibana) — 이 데모의 대상은 Elastic Stack 9.3 이상 9.x입니다.
 - **ES|QL** 배포 버전별 지원 상태 확인 · [FORK](https://www.elastic.co/docs/reference/query-languages/esql/commands/fork) · [FUSE](https://www.elastic.co/docs/reference/query-languages/esql/commands/fuse) · [RERANK](https://www.elastic.co/docs/reference/query-languages/esql/commands/rerank) · [COMPLETION](https://www.elastic.co/docs/reference/query-languages/esql/commands/completion)
 - **Inference API**: `.jina-embeddings-v5-text-small` 모델 활성화 (Elastic Cloud 내장)
-- **Reranker 모델**: `my-jina-reranker` — Kibana > ML > Trained Models에서 배포 필요
+- **Reranker endpoint**: `my-jina-reranker` ([만드는 방법](#elasticsearch-사전-설정))
 
 ### 선택
 
@@ -643,8 +643,8 @@ cd es-hybrid-search-lab/search-demo
 `search-demo/`에 `.env` 파일을 생성합니다 (아래 [환경변수 설정](#환경변수-설정) 섹션 참조):
 
 ```bash
-test -e .env || test ! -f .env.example || cp .env.example .env
-vi .env
+cp -n .env.example .env
+vi .env   # ES_CLOUD_ID와 ES_API_KEY만 채우면 검색이 동작합니다
 ```
 
 ### 3. 의존성 설치
@@ -663,9 +663,7 @@ cd ..
 #### 방법 A: 스크립트로 백그라운드 실행 (권장)
 
 ```bash
-chmod +x start.sh stop.sh
-
-# 백엔드 + 프론트엔드 동시 시작
+# 백엔드 + 프론트엔드 동시 시작 (처음이면 npm ci까지 실행)
 ./start.sh
 
 # 개별 시작
@@ -841,22 +839,30 @@ GET _inference/text_embedding/.jina-embeddings-v5-text-small
 
 모델이 없으면 Elastic Cloud 내장 모델 목록에서 활성화하거나, 다른 `inference_id`로 `seed-data.js`의 매핑을 수정하세요.
 
-### 2. Reranker 모델 배포 (Hybrid 검색)
+### 2. Reranker endpoint 만들기 (Hybrid 검색)
 
-```
-Kibana > Machine Learning > Trained Models > Add trained model
-모델 검색: "jina-reranker" 또는 "cross-encoder"
-추론 엔드포인트 ID: my-jina-reranker
+Elastic Inference Service(EIS)의 Jina reranker를 `my-jina-reranker`라는 이름으로 연결합니다. ML 노드나 모델 배포는 필요 없습니다. Kibana > Dev Tools에서 실행하세요.
+
+```http
+PUT _inference/rerank/my-jina-reranker
+{
+  "service": "elastic",
+  "service_settings": {
+    "model_id": "jina-reranker-v2-base-multilingual"
+  }
+}
 ```
 
-배포 후 확인:
+확인:
 ```http
 POST _inference/rerank/my-jina-reranker
 {
-  "input": ["test query"],
+  "input": ["test document"],
   "query": "test"
 }
 ```
+
+> ES|QL `RERANK`는 후보를 약 10건씩 나눠 모델에 보냅니다. v2는 문서마다 독립적으로 점수를 매기므로 나눠 보내도 순위가 유지됩니다. v3 계열은 한 요청 안의 문서끼리 비교하는 listwise 모델이라 [요청이 다르면 점수를 비교할 수 없습니다](https://www.elastic.co/docs/reference/query-languages/esql/commands/rerank).
 
 ### 3. 인덱스 상태 확인
 
@@ -937,7 +943,7 @@ vi .env   # (search-demo/.env)
 
 ### Hybrid 검색 오류: "RERANK inference endpoint not found"
 
-`my-jina-reranker` 모델이 배포되지 않았습니다. [Elasticsearch 사전 설정](#elasticsearch-사전-설정) > Reranker 모델 배포를 완료하세요.
+`my-jina-reranker` endpoint가 없습니다. [Elasticsearch 사전 설정](#elasticsearch-사전-설정)의 `PUT _inference/rerank/my-jina-reranker`를 실행하세요.
 
 ### 검색 결과 중복
 

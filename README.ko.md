@@ -77,11 +77,11 @@ Express API (:3000, elastic-apm-node)
 
 ### 빠른 시작
 
-필요 조건: Node.js 24 LTS ([Vite 8](https://vite.dev/blog/announcing-vite8)), Elastic Cloud(ES + Kibana 9.3+), 추론 모델 `.jina-embeddings-v5-text-small`, 리랭커 엔드포인트 `my-jina-reranker`.
+필요 조건: Node.js 24 LTS ([Vite 8](https://vite.dev/blog/announcing-vite8)), Elastic Cloud(ES + Kibana 9.3+), 추론 모델 `.jina-embeddings-v5-text-small`, 리랭커 엔드포인트 `my-jina-reranker`([만드는 방법](search-demo/README.md#elasticsearch-사전-설정)).
 
 ```bash
 cd search-demo
-# .env 생성 (search-demo/README.md 참고 — 커밋하지 말 것)
+cp -n .env.example .env   # ES_CLOUD_ID, ES_API_KEY 입력 (커밋하지 말 것)
 cd backend && npm ci
 cd ../frontend && npm ci
 cd ..

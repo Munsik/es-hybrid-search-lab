@@ -126,6 +126,8 @@ export default function Benchmark({ present, tuning, setTuning, busy, setBusy })
       setError(err instanceof SyntaxError ? tr("JSON 형식을 확인하세요. 예제 파일을 내려받아 수정할 수 있습니다.", "Invalid JSON. Download the example to check the format.") : tr(err.message,'Check the file size, query count (1–50), unique titles and grades (1 or 2).'));
     } finally { setReading(false); }
   }
+  // 예제 정답 세트는 처음 열 때 한 번만 불러온다
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(()=>{ load(); return ()=>controller.current?.abort(); },[]);
 
   async function start() {
